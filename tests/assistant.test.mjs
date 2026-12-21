@@ -152,3 +152,23 @@ test("rescue: a list of calls written as text, with a disclaimer after it", asyn
   const one = rescueToolCall({ content: '[website_leverage_ceiling(coin="SOL")]\nPast prices, not advice.', toolCalls: [] }, tools);
   assert.equal(one.toolCalls.length, 1);
 });
+
+test("router: numbers sent as text become numbers when the tool schema says number", async () => {
+  const { fixArgTypes } = await import("../functions/api/llm/v1/chat/completions.js");
+  const tools = [{ type: "function", function: { name: "website_liquidation_price", parameters: { type: "object", properties: { side: { type: "string" }, entry: { type: "number" }, leverage: { type: "number" }, coin: { type: "string" } } } } }];
+  const res = { content: "", toolCalls: [{ id: "a", name: "website_liquidation_price", arguments: JSON.stringify({ side: "long", entry: "45,000.0", leverage: "25", coin: "BTC" }) }] };
+  const out = JSON.parse(fixArgTypes(res, tools).toolCalls[0].arguments);
+  assert.deepEqual(out, { side: "long", entry: 45000, leverage: 25, coin: "BTC" });
+  const bad = { content: "", toolCalls: [{ id: "b", name: "website_liquidation_price", arguments: JSON.stringify({ entry: "forty" }) }] };
+  assert.equal(JSON.parse(fixArgTypes(bad, tools).toolCalls[0].arguments).entry, "forty");
+});
+
+test("router: a tool call already made with the same arguments is seen as a repeat", async () => {
+  const { repeatsEarlierCall } = await import("../functions/api/llm/v1/chat/completions.js");
+  const msgs = [{ role: "system", content: "x" }, { role: "user", content: "q" },
+    { role: "assistant", content: "", tool_calls: [{ id: "1", type: "function", function: { name: "leverage_desk", arguments: "{\"request\": \"liq 25x\"}" } }] },
+    { role: "tool", tool_call_id: "1", content: "answer" }];
+  assert.equal(repeatsEarlierCall({ content: "", toolCalls: [{ id: "2", name: "leverage_desk", arguments: "{\"request\":\"liq 25x\"}" }] }, msgs), true);
+  assert.equal(repeatsEarlierCall({ content: "", toolCalls: [{ id: "3", name: "leverage_desk", arguments: "{\"request\":\"SOL\"}" }] }, msgs), false);
+  assert.equal(repeatsEarlierCall({ content: "hi", toolCalls: [] }, msgs), false);
+});

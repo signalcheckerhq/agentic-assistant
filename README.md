@@ -23,10 +23,12 @@ Built for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.
 | Builder: HOCON to network JSON, manifest checks, discovery files | `build_assistant.py` |
 
 ### The model router (publisher-funded inference)
-An OpenAI-compatible endpoint on Cloudflare Pages Functions that calls Cloudflare Workers AI (Llama 4 Scout first, with fallbacks). It serves only this site's assistant:
+An OpenAI-compatible endpoint on Cloudflare Pages Functions that calls Cloudflare Workers AI (Llama 3.3 70B fast first, Llama 4 Scout as fallback). It serves only this site's assistant:
 - the first message must be our own agent instructions, and only our agents' tool names are accepted;
 - per-visitor hourly limit and a site-wide daily limit; small request size; 800 output tokens;
 - it recovers tool calls that small open models sometimes write as plain text (`[tool(arg="x")]`, lists of calls, JSON);
+- if the model repeats a tool call it already made (same arguments, result already in the chat), the same model is asked once more without tools for the answer;
+- numbers sent as text ("45000") are turned into numbers from the tool's own schema;
 - it never sees or stores a key; visitor IPs are only hashed for the hourly counter.
 
 Visitors can switch to their own provider and key in the page's settings (BYOK).

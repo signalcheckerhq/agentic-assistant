@@ -11,8 +11,10 @@
 import { chat, note } from "../../../../_lib/trace.js";
 
 export const PUBLIC_MODEL = "signalcheckerhq-assistant";
-// First model that answers wins. Both support function calling on Workers AI.
-export const MODELS = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/qwen/qwen3-30b-a3b-fp8"];
+// First model that answers wins. All support function calling on Workers AI.
+// Dec 21: Llama 3.3 70B (fp8-fast) first: same right tool calls and grounded answers in our tests, 1.5–4 s per call
+// instead of 10–30 s for Llama 4 Scout; Scout stays as the fallback.
+export const MODELS = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct", "@cf/qwen/qwen3-30b-a3b-fp8"];
 // Models tried in order. ?m=<n> starts at another one of these (for comparing them; still only this list).
 export function modelOrder(url) {
   const n = parseInt(new URL(url).searchParams.get("m") || "0", 10);
@@ -68,6 +70,34 @@ export function rescueToolCall(res, tools) {
     } catch {}
   }
   return res;
+}
+// Some models send numbers as text ("45000") where the tool wants a number. Use the tool's own schema to fix that.
+export function fixArgTypes(res, tools) {
+  if (!res || !res.toolCalls.length || !Array.isArray(tools)) return res;
+  const schema = {};
+  for (const t of tools) if (t && t.function && t.function.name) schema[t.function.name] = (t.function.parameters && t.function.parameters.properties) || {};
+  const toolCalls = res.toolCalls.map(c => {
+    let a; try { a = JSON.parse(c.arguments || "{}"); } catch { return c; }
+    if (!a || typeof a !== "object" || Array.isArray(a)) return c;
+    const props = schema[c.name] || {};
+    for (const [k, v] of Object.entries(a)) {
+      const ty = props[k] && props[k].type;
+      if ((ty === "number" || ty === "integer") && typeof v === "string" && v.trim() !== "" && !isNaN(Number(v.replace(/,/g, "")))) a[k] = Number(v.replace(/,/g, ""));
+      else if (ty === "boolean" && (v === "true" || v === "false")) a[k] = v === "true";
+    }
+    return { ...c, arguments: JSON.stringify(a) };
+  });
+  return { ...res, toolCalls };
+}
+// True when every tool call in this reply was already made, with the same arguments, earlier in the chat
+// (some models call the same tool again and again after getting a good result).
+export function repeatsEarlierCall(res, messages) {
+  if (!res || !res.toolCalls.length || !Array.isArray(messages)) return false;
+  const key = (n, a) => { let o; try { o = JSON.parse(a || "{}"); } catch { o = a; } return n + "|" + JSON.stringify(o); };
+  const seen = new Set();
+  for (const m of messages) if (m && m.role === "assistant" && Array.isArray(m.tool_calls))
+    for (const c of m.tool_calls) if (c && c.function) seen.add(key(c.function.name, typeof c.function.arguments === "string" ? c.function.arguments : JSON.stringify(c.function.arguments || {})));
+  return res.toolCalls.every(c => seen.has(key(c.name, c.arguments)));
 }
 export const LIMITS = { bodyBytes: 60000, messages: 60, maxTokens: 800, perHour: 60, perDaySite: 3000, tools: 12 };
 const SITE = "https://signalcheckerhq.org";
@@ -185,7 +215,14 @@ export async function handle({ request, env }) {
     try {
       const out = await chat(model, { "gen_ai.request.max_tokens": LIMITS.maxTokens, "gen_ai.request.temperature": 0.2, "assistant.try": tries },
         () => env.AI.run(model, { messages, ...(tools && tools.length ? { tools } : {}), max_tokens: LIMITS.maxTokens, temperature: 0.2 }));
-      res = rescueToolCall(fromWorkers(out), tools);
+      res = fixArgTypes(rescueToolCall(fromWorkers(out), tools), tools);
+      // Same call again after its result is already here: ask the same model once more without tools, for the answer.
+      if (repeatsEarlierCall(res, messages)) {
+        const again = await chat(model, { "gen_ai.request.max_tokens": LIMITS.maxTokens, "assistant.try": tries, "assistant.repeat_stopped": true },
+          () => env.AI.run(model, { messages, max_tokens: LIMITS.maxTokens, temperature: 0.2 }));
+        const txt = fromWorkers(again);
+        if (txt.content) res = { content: txt.content, toolCalls: [] };
+      }
       if (res.content || res.toolCalls.length) break;
     } catch (e) { res = null; }
   }
