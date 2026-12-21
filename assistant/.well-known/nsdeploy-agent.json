@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "signalcheckerhq_assistant",
+  "front_man": "signalcheckerhq_assistant",
+  "available": false,
+  "reason": "The assistant runs in the browser. The same checks are also served as a public MCP server at https://signalcheckerhq.org/mcp."
+}

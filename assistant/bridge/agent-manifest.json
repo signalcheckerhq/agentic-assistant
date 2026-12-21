@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "signalcheckerhq_assistant"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "signalcheckerhq_assistant",
+      "front_man": "signalcheckerhq_assistant",
+      "aliases": [
+        "signalcheckerhq_assistant",
+        "signalcheckerhq"
+      ],
+      "url": "signalcheckerhq_assistant"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

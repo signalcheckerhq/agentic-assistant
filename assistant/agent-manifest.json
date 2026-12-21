@@ -1,0 +1,86 @@
+{
+  "brand": "SignalCheckerHQ Assistant",
+  "networks": [
+    {
+      "name": "signalcheckerhq_assistant",
+      "front_man": "signalcheckerhq_assistant",
+      "hocon": "./signalcheckerhq_assistant.network.json",
+      "description": "Ask whether a crypto signal call really won after fees, or how much leverage a coin's real price swings allowed. Free and read-only.",
+      "tags": [
+        "agentified-website",
+        "crypto",
+        "trading",
+        "risk"
+      ],
+      "sample_queries": [
+        "Did this call really win? BTC LONG entry 44500 SL 43600 TP1 45500 TP2 46500 10x, posted 2026-12-15 09:00 UTC",
+        "How much leverage is too much on SOL right now?",
+        "I have $2,000 and risk 1%. ETH long, entry 1550, stop 1505. How big should the position be at 5x?",
+        "How bad was the last big crash for 10x longs on ETH?",
+        "Which signal channel should I join?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://signalcheckerhq.org/api/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "signalcheckerhq_assistant",
+    "front_man": "signalcheckerhq_assistant",
+    "available": false,
+    "reason": "The assistant runs in the browser. The same checks are also served as a public MCP server at https://signalcheckerhq.org/mcp."
+  },
+  "theme": {
+    "primary": "#167a69"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "signalcheckerhq_assistant",
+        "front_man": "signalcheckerhq_assistant",
+        "aliases": [
+          "signalcheckerhq_assistant",
+          "signalcheckerhq"
+        ],
+        "url": "signalcheckerhq_assistant"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_signal_call",
+      "liquidation_price",
+      "position_size",
+      "leverage_survival",
+      "leverage_ceiling",
+      "crash_check",
+      "site_links"
+    ]
+  }
+}

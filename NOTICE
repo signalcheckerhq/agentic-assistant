@@ -1,0 +1,6 @@
+SignalCheckerHQ Assistant
+Copyright 2026 SignalCheckerHQ (Ilona V.)
+
+This product includes the agentic-web / nsdeploy browser runtime in assistant/runtime/,
+Copyright Cognizant AI Lab, licensed under the Apache License 2.0 (see assistant/runtime/LICENSE.txt
+and assistant/runtime/README.md for the upstream commit and the edits).
